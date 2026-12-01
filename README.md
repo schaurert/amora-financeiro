@@ -82,6 +82,19 @@ estiver em outro endereço. O frontend nunca acessa os arquivos JSON.
 
 Para validar a compilação, execute `npm run build` na pasta `frontend`.
 
+### GitHub Pages
+
+O workflow `.github/workflows/deploy-pages.yml` compila e publica a interface
+quando há um push para `master`. Para ativá-lo, nas configurações do repositório
+abra **Settings > Pages** e selecione **GitHub Actions** como origem de build.
+Depois da conclusão do workflow, a interface estará em:
+
+`https://schaurert.github.io/amora-financeiro/`
+
+O Vite usa o caminho `/amora-financeiro/` no build do GitHub Pages. O Pages
+hospeda somente os arquivos estáticos do frontend; a API FastAPI continua local
+e não estará acessível pelo site publicado.
+
 ## Testes
 
 ```powershell
