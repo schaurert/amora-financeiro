@@ -1,8 +1,8 @@
 # Amora — Controle Financeiro Pessoal
 
-Aplicação local de controle financeiro para um único usuário, com interface em
-React e API em Python/FastAPI. Os dados são persistidos em arquivos JSON
-gerenciados exclusivamente pelo backend.
+Aplicação de controle financeiro para um único usuário, com interface em React
+e API em Python/FastAPI. Os dados são persistidos em arquivos JSON gerenciados
+exclusivamente pelo backend.
 
 ## Funcionalidades
 
@@ -21,9 +21,11 @@ Arquivar um registro o retira dos totais, mas preserva o histórico. Despesas
 pendentes com data anterior ao dia atual são destacadas como atrasadas. Metas
 são informativas e não alteram lançamentos nem saldo.
 
-Esta versão é local e não possui login, recorrências, cartões de crédito,
-faturas ou parcelamentos. Não inclua arquivos JSON com dados pessoais em
-commits ou compartilhe-os.
+O app hospedado não possui login nem outra autenticação: a API pública permite
+que qualquer pessoa que conheça seu endereço consulte e altere os dados. Não use
+o deploy sem compreender esse risco. Os dados locais não são enviados durante
+o deploy; a instância hospedada começa com dados vazios. Não inclua arquivos
+JSON com dados pessoais em commits ou compartilhe-os.
 
 ## Pré-requisitos
 
@@ -88,3 +90,43 @@ Para validar a compilação, execute `npm run build` na pasta `frontend`.
 cd backend
 python -m unittest discover -s tests -v
 ```
+
+## Hospedagem
+
+O frontend é hospedado na Vercel e a API FastAPI no Render, pois o backend
+precisa de um disco persistente para manter os arquivos JSON após reinícios.
+O blueprint [render.yaml](./render.yaml) cria um serviço Render Starter com
+disco persistente de 1 GB em Ohio. Esse plano e o disco podem gerar cobrança;
+confira os preços atuais na sua conta antes de provisionar.
+
+### API no Render
+
+1. No Render, crie um **Blueprint** a partir do repositório
+   `schaurert/amora-financeiro` e confirme o serviço definido em `render.yaml`.
+2. O blueprint solicita `FRONTEND_ORIGINS`. Ela pode ficar temporariamente
+   vazia enquanto o frontend não estiver publicado.
+3. Após o deploy, verifique `https://<servico>.onrender.com/api/health`.
+4. Confirme que `DATA_DIR` está configurado como `/var/data`. O disco montado
+   nesse caminho preserva os JSON entre reinícios. Não escale o serviço para
+   múltiplas instâncias: esse armazenamento JSON foi projetado para uma única
+   instância.
+
+### Frontend na Vercel
+
+1. Importe `schaurert/amora-financeiro` na Vercel e configure **Root Directory**
+   como `frontend`. O arquivo [frontend/vercel.json](./frontend/vercel.json)
+   define build, saída e fallback da SPA.
+2. Configure a variável de ambiente de produção `VITE_API_URL` com a URL base
+   HTTPS do serviço Render, sem `/api` no final, por exemplo
+   `https://<servico>.onrender.com`.
+3. Faça o deploy e copie a origem do domínio de produção, por exemplo
+   `https://amora-financeiro.vercel.app`.
+4. No Render, configure `FRONTEND_ORIGINS` com essa origem exata, sem barra no
+   final. Se usar um domínio personalizado, inclua também sua origem. Faça novo
+   deploy do backend e recarregue o frontend.
+
+`FRONTEND_ORIGINS` restringe origens de navegador via CORS, mas **não é
+autenticação**: chamadas diretas à API continuam públicas. A aplicação não tem
+login, e qualquer visitante que conheça a URL da API pode consultar, criar,
+editar e arquivar registros. Para dados financeiros reais, adicione autenticação
+antes de compartilhar o endereço.
