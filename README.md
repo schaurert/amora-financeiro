@@ -82,22 +82,52 @@ estiver em outro endereço. O frontend nunca acessa os arquivos JSON.
 
 Para validar a compilação, execute `npm run build` na pasta `frontend`.
 
-### GitHub Pages
-
-O workflow `.github/workflows/deploy-pages.yml` compila e publica a interface
-quando há um push para `master`. Para ativá-lo, nas configurações do repositório
-abra **Settings > Pages** e selecione **GitHub Actions** como origem de build.
-Depois da conclusão do workflow, a interface estará em:
-
-`https://schaurert.github.io/amora-financeiro/`
-
-O Vite usa o caminho `/amora-financeiro/` no build do GitHub Pages. O Pages
-hospeda somente os arquivos estáticos do frontend; a API FastAPI continua local
-e não estará acessível pelo site publicado.
-
 ## Testes
 
 ```powershell
 cd backend
 python -m unittest discover -s tests -v
 ```
+
+## Hospedagem: Vercel e Fly.io
+
+O frontend React é publicado pela Vercel a partir da pasta `frontend`. A API
+FastAPI roda no Fly.io com o volume `/data` para persistir os arquivos JSON.
+Máquinas e volumes do Fly.io podem gerar custos; confira os valores atuais
+antes de provisionar. Os JSON financeiros locais são ignorados pelo Git e não
+são copiados para a imagem Docker nem migrados para o Fly.io.
+
+### API no Fly.io
+
+1. Instale o `flyctl`, entre com `fly auth login` e, na raiz do repositório,
+   crie o app com `fly launch --config fly.toml --no-deploy`. Se o nome
+   `amora-financeiro-api` já estiver ocupado, escolha outro e atualize `fly.toml`.
+2. Crie o volume persistente na região `iad`:
+
+   ```powershell
+   fly volumes create amora_financeiro_data --region iad --size 1
+   ```
+
+3. Faça o deploy com `fly deploy --config fly.toml`. A API ficará disponível
+   em `https://<nome-do-app>.fly.dev`; valide `/api/health`.
+4. Depois de publicar o frontend, configure a origem exata da Vercel:
+
+   ```powershell
+   fly secrets set FRONTEND_ORIGINS=https://<dominio-do-projeto>.vercel.app
+   ```
+
+   Para domínios adicionais, separe as origens por vírgula.
+
+### Frontend na Vercel
+
+1. Importe o repositório `schaurert/amora-financeiro` e selecione
+   `frontend` como **Root Directory**. O arquivo
+   [frontend/vercel.json](./frontend/vercel.json) configura o build Vite.
+2. Antes de publicar, configure `VITE_API_URL` como a URL base HTTPS do app Fly,
+   sem `/api` no final, por exemplo `https://amora-financeiro-api.fly.dev`.
+3. Faça o deploy e configure `FRONTEND_ORIGINS` no Fly.io com a origem de
+   produção da Vercel, conforme a etapa anterior.
+
+A API não possui autenticação. Qualquer pessoa que conheça a URL do Fly.io pode
+consultar e alterar os dados. Não use dados financeiros reais enquanto a API
+permanecer pública e sem login.
